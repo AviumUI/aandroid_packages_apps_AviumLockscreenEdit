@@ -1,11 +1,11 @@
 android_app {
     name: "AviumLockscreenEdit",
     srcs: [
-        "**/*.kt", 
+        "**/*.kt",
     ],
     resource_dirs: ["res"],
     manifest: "AndroidManifest.xml",
-    
+
     platform_apis: true,
     system_ext_specific: true,
     certificate: "platform",
@@ -29,22 +29,15 @@ android_app {
         "androidx.compose.ui_ui",
         "androidx.compose.ui_ui-tooling",
         "androidx.compose.ui_ui-util",
-        "androidx.navigation_navigation-compose", 
+        "androidx.navigation_navigation-compose",
         "androidx.navigation_navigation-common",
         "kotlin-stdlib",
         "kotlinx-coroutines-android",
         "kotlinx-coroutines-core",
-        "accompanist-systemuicontroller",
     ],
 
     overrides: [
     ],
-}
-
-android_library_import {
-    name: "accompanist-systemuicontroller",
-    aars: ["libs/accompanist-systemuicontroller-0.36.0.aar"],
-    sdk_version: "current",
 }
 
 prebuilt_etc {

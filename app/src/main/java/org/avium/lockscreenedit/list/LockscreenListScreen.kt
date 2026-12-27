@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 The AviumUI Project
+ * Copyright (C) 2025-2026 The AviumUI Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,65 +22,69 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import kotlin.math.absoluteValue
 import org.avium.lockscreenedit.R
 import org.avium.lockscreenedit.config.StyleConfig
 import org.avium.lockscreenedit.utils.SystemSettingsManager
 import org.avium.lockscreenedit.viewmodel.LockscreenViewModel
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LockscreenListScreen(
     navController: NavController,
     viewModel: LockscreenViewModel = viewModel(),
     activity: ComponentActivity,
 ) {
-    val systemUiController = rememberSystemUiController()
-    LaunchedEffect(Unit) { systemUiController.isSystemBarsVisible = true }
-
     val context = LocalContext.current
 
     val initialPage = remember {
@@ -93,25 +97,38 @@ fun LockscreenListScreen(
         rememberPagerState(initialPage = initialPage, pageCount = { StyleConfig.getStyleCount() })
 
     val filePickerLauncher =
-        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri
-            ->
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { if (viewModel.importAndApplyCustomZip(context, it)) activity.finish() }
         }
 
     Scaffold(
-        containerColor = Color.Black,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(
+                FilledTonalIconButton(
                     onClick = { activity.finish() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.DarkGray),
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier.size(40.dp),
                 ) {
-                    Text(text = stringResource(id = R.string.exit), color = Color.White)
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(id = R.string.exit),
+                    )
                 }
+
                 Button(
                     onClick = {
                         val selectedStyle = viewModel.clockStyles[pagerState.currentPage]
@@ -121,16 +138,15 @@ fun LockscreenListScreen(
                             if (viewModel.onApply(context, selectedStyle.id)) activity.finish()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF007AFF)),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
-                        text =
-                            if (viewModel.clockStyles[pagerState.currentPage].id == 99) {
-                                stringResource(id = R.string.custom_zip_import)
-                            } else {
-                                stringResource(id = R.string.apply)
-                            },
-                        color = Color.White,
+                        text = if (viewModel.clockStyles[pagerState.currentPage].id == 99) {
+                            stringResource(id = R.string.custom_zip_import)
+                        } else {
+                            stringResource(id = R.string.apply)
+                        },
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                     )
                 }
             }
@@ -140,91 +156,99 @@ fun LockscreenListScreen(
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = stringResource(id = viewModel.clockStyles[pagerState.currentPage].nameResId),
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Box(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 HorizontalPager(
                     state = pagerState,
-                    contentPadding = PaddingValues(horizontal = if (isLandscape) 80.dp else 48.dp),
+                    contentPadding = PaddingValues(horizontal = if (isLandscape) 80.dp else 44.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) { page ->
                     val style = viewModel.clockStyles[page]
-                    val previewResId =
-                        if (isLandscape && style.id != 99) {
-                            getPadPreviewResource(style.previewResId)
-                        } else {
-                            style.previewResId
-                        }
-                    Box(
-                        modifier =
-                            Modifier.graphicsLayer {
-                                    val pageOffset =
-                                        ((pagerState.currentPage - page) +
-                                                pagerState.currentPageOffsetFraction)
-                                            .absoluteValue
+                    val previewResId = if (isLandscape && style.id != 99) {
+                        getPadPreviewResource(style.previewResId)
+                    } else {
+                        style.previewResId
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceBright,
+                        shape = RoundedCornerShape(28.dp),
+                        modifier = Modifier
+                            .graphicsLayer {
+                                val pageOffset =
+                                    ((pagerState.currentPage - page) +
+                                            pagerState.currentPageOffsetFraction)
+                                        .absoluteValue
 
-                                    val scale =
-                                        lerp(
-                                            start = 0.85f,
-                                            stop = 1f,
-                                            fraction = 1f - pageOffset.coerceIn(0f, 1f),
-                                        )
-                                    scaleX = scale
-                                    scaleY = scale
-
-                                    alpha =
-                                        lerp(
-                                            start = 0.5f,
-                                            stop = 1f,
-                                            fraction = 1f - pageOffset.coerceIn(0f, 1f),
-                                        )
-                                }
-                                .fillMaxWidth()
-                                .aspectRatio(if (isLandscape) 19f / 9f else 9f / 19f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Color.Black)
-                    ) {
-                        if (style.id == 99) {
-                            CustomZipPreview()
-                        } else {
-                            Image(
-                                painter = painterResource(id = previewResId),
-                                contentDescription = stringResource(id = style.nameResId),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
-                            )
-                        }
-                        if (pagerState.currentPage == page && style.id != 99) {
-                            Button(
-                                onClick = { navController.navigate("edit/${style.id}") },
-                                modifier =
-                                    Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-                                shape = RoundedCornerShape(50),
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = Color.Black.copy(alpha = 0.5f)
-                                    ),
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.customize),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                val scale = lerp(
+                                    start = 0.88f,
+                                    stop = 1f,
+                                    fraction = 1f - pageOffset.coerceIn(0f, 1f),
                                 )
+                                scaleX = scale
+                                scaleY = scale
+
+                                alpha = lerp(
+                                    start = 0.55f,
+                                    stop = 1f,
+                                    fraction = 1f - pageOffset.coerceIn(0f, 1f),
+                                )
+                            }
+                            .fillMaxWidth()
+                            .aspectRatio(if (isLandscape) 19f / 9f else 9f / 19f)
+                            .clip(RoundedCornerShape(28.dp)),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            if (style.id == 99) {
+                                CustomZipPreview()
+                            } else {
+                                Image(
+                                    painter = painterResource(id = previewResId),
+                                    contentDescription = stringResource(id = style.nameResId),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            if (pagerState.currentPage == page && style.id != 99) {
+                                FilledTonalButton(
+                                    onClick = { navController.navigate("edit/${style.id}") },
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 24.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.customize),
+                                        style = MaterialTheme.typography.labelLargeEmphasized,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -258,17 +282,35 @@ private fun getPadPreviewResource(phonePreviewResId: Int): Int {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CustomZipPreview() {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = stringResource(id = R.string.custom_zip_import),
-            tint = Color(0xFF007AFF),
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = CircleShape,
             modifier = Modifier.size(80.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(id = R.string.custom_zip_import),
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(id = R.string.custom_zip_import),
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

@@ -70,16 +70,16 @@ object SystemSettingsManager {
             config.optJSONObject("styles")?.optJSONObject(styleId.toString())
                 ?: if (config.optInt("type", 1) == styleId) config else return ClockAppearance()
         fun color(key: String, fallback: String = "FFFFFF"): Int {
-            val raw = appearance.optString(key).ifEmpty { fallback }
+            val raw = appearance.optString(key).trim().ifEmpty { fallback.trim().ifEmpty { "FFFFFF" } }
             return try {
                 android.graphics.Color.parseColor(
                     if (raw.matches(Regex("[0-9a-fA-F]{6}|[0-9a-fA-F]{8}"))) "#$raw" else raw
                 )
-            } catch (_: IllegalArgumentException) {
+            } catch (_: Exception) {
                 android.graphics.Color.WHITE
             }
         }
-        val base = appearance.optString("color", "FFFFFF")
+        val base = appearance.optString("color", "FFFFFF").trim().ifEmpty { "FFFFFF" }
         return ClockAppearance(
             color("hour_color", base),
             color("minute_color", base),
