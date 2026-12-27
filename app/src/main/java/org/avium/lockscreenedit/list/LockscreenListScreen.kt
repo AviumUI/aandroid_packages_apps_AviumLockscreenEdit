@@ -54,7 +54,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -68,6 +68,12 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -81,6 +87,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TonalToggleButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -146,7 +153,11 @@ private val STYLE_CATEGORIES = listOf(
     StyleCategory("custom", R.string.category_custom, setOf(99), 99),
 )
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun LockscreenListScreen(
     navController: NavController,
@@ -216,39 +227,26 @@ fun LockscreenListScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets.safeDrawing,
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Expressive Top Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 16.dp,
-                            vertical = if (isLandscape) 6.dp else 12.dp,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+        topBar = {
+            CenterAlignedTopAppBar(
+                expandedHeight = if (isLandscape) 56.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                navigationIcon = {
                     ExpressiveTonalIconButton(
                         icon = Icons.Rounded.Close,
                         contentDescription = stringResource(id = R.string.exit),
                         onClick = { activity.finish() },
+                        modifier = Modifier.padding(start = 8.dp),
                     )
-
-                    // Center style title + active badge / description
+                },
+                title = {
                     AnimatedContent(
                         targetState = selectedStyle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
                         transitionSpec = {
                             (fadeIn(fastEffectsFloat) +
                                 slideInVertically(
@@ -281,9 +279,9 @@ fun LockscreenListScreen(
                                 Text(
                                     text = stringResource(id = style.nameResId),
                                     style = if (isLandscape) {
-                                        MaterialTheme.typography.titleLarge
+                                        MaterialTheme.typography.titleLargeEmphasized
                                     } else {
-                                        MaterialTheme.typography.headlineSmall
+                                        MaterialTheme.typography.headlineSmallEmphasized
                                     },
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -331,11 +329,12 @@ fun LockscreenListScreen(
                             }
                         }
                     }
-
-                    // Page count pill for spatial orientation & symmetry
+                },
+                actions = {
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.padding(end = 12.dp),
                     ) {
                         Text(
                             text = "${pagerState.currentPage + 1}/${viewModel.clockStyles.size}",
@@ -344,9 +343,20 @@ fun LockscreenListScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
-                }
-
-                // Synchronized MD3E Category Quick-Jump Strip
+                },
+            )
+        },
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Synchronized MD3E Connected Category Quick-Jump Strip
                 if (!isLandscape) {
                     val categoryListState = rememberLazyListState()
                     val activeCategoryIndex = remember(selectedStyle.id) {
@@ -359,14 +369,22 @@ fun LockscreenListScreen(
                     LazyRow(
                         state = categoryListState,
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            ButtonGroupDefaults.ConnectedSpaceBetween,
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 6.dp),
+                            .padding(top = 4.dp, bottom = 6.dp),
                     ) {
-                        items(STYLE_CATEGORIES, key = { it.id }) { category ->
+                        itemsIndexed(STYLE_CATEGORIES, key = { _, cat -> cat.id }) { index, category ->
                             val isActiveCategory = selectedStyle.id in category.styleIds
+                            val shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                STYLE_CATEGORIES.lastIndex ->
+                                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
                             TonalToggleButton(
                                 checked = isActiveCategory,
                                 onCheckedChange = {
@@ -375,12 +393,12 @@ fun LockscreenListScreen(
                                     }
                                     if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
                                         view.performHapticFeedback(
-                                            HapticFeedbackConstants.CLOCK_TICK
+                                            HapticFeedbackConstants.CLOCK_TICK,
                                         )
                                         scope.launch { pagerState.animateScrollToPage(targetIndex) }
                                     }
                                 },
-                                shapes = ToggleButtonDefaults.shapes(),
+                                shapes = shapes,
                                 colors = ToggleButtonDefaults.tonalToggleButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -388,7 +406,7 @@ fun LockscreenListScreen(
                                     checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.height(34.dp),
+                                modifier = Modifier.height(36.dp),
                             ) {
                                 Text(
                                     text = stringResource(id = category.labelResId),
@@ -476,8 +494,8 @@ fun LockscreenListScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(if (isLandscape) 26.dp else 32.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(28.dp),
+                                color = MaterialTheme.colorScheme.surfaceBright,
                                 border = BorderStroke(borderWidth, borderColor),
                                 shadowElevation = shadowElevation,
                                 modifier = Modifier
@@ -513,7 +531,7 @@ fun LockscreenListScreen(
                                             scope.launch { pagerState.animateScrollToPage(page) }
                                         } else if (style.id == CUSTOM_ZIP_STYLE_ID && !isImporting) {
                                             view.performHapticFeedback(
-                                                HapticFeedbackConstants.CLOCK_TICK
+                                                HapticFeedbackConstants.CLOCK_TICK,
                                             )
                                             filePickerLauncher.launch(arrayOf("application/zip"))
                                         }
@@ -558,7 +576,7 @@ fun LockscreenListScreen(
                                                             Color.Transparent,
                                                             Color.Black.copy(alpha = 0.25f),
                                                         ),
-                                                    )
+                                                    ),
                                                 ),
                                         )
                                     }
@@ -618,7 +636,7 @@ fun LockscreenListScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(id = R.string.custom_zip_import),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                 )
                             }
                         } else {
@@ -629,7 +647,7 @@ fun LockscreenListScreen(
                                 FilledTonalButton(
                                     onClick = {
                                         view.performHapticFeedback(
-                                            HapticFeedbackConstants.CLOCK_TICK
+                                            HapticFeedbackConstants.CLOCK_TICK,
                                         )
                                         navController.navigate("edit/${selectedStyle.id}")
                                     },
@@ -651,14 +669,14 @@ fun LockscreenListScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(id = R.string.customize),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLargeEmphasized,
                                     )
                                 }
 
                                 Button(
                                     onClick = {
                                         view.performHapticFeedback(
-                                            HapticFeedbackConstants.CONFIRM
+                                            HapticFeedbackConstants.CONFIRM,
                                         )
                                         if (viewModel.onApply(context, selectedStyle.id)) {
                                             activity.finish()
@@ -678,7 +696,7 @@ fun LockscreenListScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(id = R.string.apply),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLargeEmphasized,
                                     )
                                 }
                             }
@@ -687,7 +705,7 @@ fun LockscreenListScreen(
                 }
             }
 
-            // Full-screen importing scrim with MD3E morphing LoadingIndicator
+            // Full-screen importing scrim with MD3E ContainedLoadingIndicator
             AnimatedVisibility(
                 visible = isImporting,
                 enter = fadeIn(fastEffectsFloat),
@@ -700,17 +718,19 @@ fun LockscreenListScreen(
                         .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
+                    ElevatedCard(
                         shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 6.dp,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            LoadingIndicator(modifier = Modifier.size(48.dp))
+                            ContainedLoadingIndicator()
                             Text(
                                 text = stringResource(id = R.string.importing_theme),
                                 style = MaterialTheme.typography.titleMedium,
@@ -763,7 +783,7 @@ fun CustomZipPreview(
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
                         MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f),
                     ),
-                )
+                ),
             )
             .padding(24.dp),
         contentAlignment = Alignment.Center,
@@ -796,7 +816,7 @@ fun CustomZipPreview(
 
             Text(
                 text = stringResource(id = R.string.lockscreen_style_custom_zip),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
