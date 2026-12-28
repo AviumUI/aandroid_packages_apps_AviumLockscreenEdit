@@ -26,6 +26,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,10 +71,10 @@ class LockscreenViewModel : ViewModel() {
         isBlurEnabled: Boolean,
     ): Boolean =
         saveSettings(context) {
-            val hourColorHex = String.format("%08X", hourColor.toArgb())
-            val minuteColorHex = String.format("%08X", minuteColor.toArgb())
-            val dayColorHex = String.format("%08X", dayColor.toArgb())
-            val dotColorHex = String.format("%08X", dotColor.toArgb())
+            val hourColorHex = String.format(Locale.US, "%08X", hourColor.toArgb())
+            val minuteColorHex = String.format(Locale.US, "%08X", minuteColor.toArgb())
+            val dayColorHex = String.format(Locale.US, "%08X", dayColor.toArgb())
+            val dotColorHex = String.format(Locale.US, "%08X", dotColor.toArgb())
 
             SystemSettingsManager.applyCustomColors(
                 context,

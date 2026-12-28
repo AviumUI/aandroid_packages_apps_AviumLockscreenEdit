@@ -108,6 +108,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -156,6 +157,11 @@ import org.avium.lockscreenedit.ui.components.SystemBarsAppearanceEffect
 import org.avium.lockscreenedit.utils.SystemSettingsManager
 import org.avium.lockscreenedit.viewmodel.LockscreenViewModel
 
+private val LockscreenColorSaver: Saver<Color, Int> = Saver(
+    save = { it.toArgb() },
+    restore = { Color(it) },
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LockscreenEditScreen(
@@ -179,8 +185,8 @@ fun LockscreenEditScreen(
     val supportsColon = remember(activeStyleId) { LockscreenStyleMeta.supportsColon(activeStyleId) }
     val variantFamily = remember(activeStyleId) { LockscreenStyleMeta.variantFamily(activeStyleId) }
 
-    val initialAppearance = remember(styleId) {
-        SystemSettingsManager.getAppearance(context, styleId)
+    val initialAppearance = remember(activeStyleId) {
+        SystemSettingsManager.getAppearance(context, activeStyleId)
     }
     var hourColorArgb by rememberSaveable(styleId) { mutableIntStateOf(initialAppearance.hour) }
     var minuteColorArgb by rememberSaveable(styleId) { mutableIntStateOf(initialAppearance.minute) }

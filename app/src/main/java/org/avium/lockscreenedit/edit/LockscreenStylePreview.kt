@@ -217,27 +217,35 @@ private data class DigitAssetSet(
  */
 private object SystemUiAssetCache {
     private const val SYSTEMUI_PKG = "com.android.systemui"
-    private const val MAX_BITMAP_CACHE_KB = 10 * 1024
-    private const val MAX_DIGIT_SET_CACHE_ENTRIES = 3
+    private const val MAX_BITMAP_CACHE_BYTES = 16 * 1024 * 1024
+    private const val MAX_DIGIT_SETS = 4
+    private const val MAX_FONTS = 16
 
-    private val bitmapCache = object : LruCache<String, Bitmap>(MAX_BITMAP_CACHE_KB) {
-        override fun sizeOf(key: String, value: Bitmap): Int =
-            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    private class CachedBitmap(val bitmap: ImageBitmap?)
+    private class CachedFont(val font: FontFamily?)
+
+    private val bitmapCache = object : LruCache<String, CachedBitmap>(MAX_BITMAP_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: CachedBitmap): Int {
+            val bmp = value.bitmap ?: return 64
+            return (bmp.width * bmp.height * 4).coerceAtLeast(1)
+        }
     }
-    private val digitSetCache = LruCache<Int, DigitAssetSet>(MAX_DIGIT_SET_CACHE_ENTRIES)
-    private val fontCache = HashMap<String, FontFamily?>()
+    private val digitSetCache = LruCache<Int, DigitAssetSet>(MAX_DIGIT_SETS)
+    private val fontCache = LruCache<String, CachedFont>(MAX_FONTS)
 
     @Volatile
     private var cachedSysUiContext: Context? = null
 
-    fun peekDigitSet(styleId: Int): DigitAssetSet? = digitSetCache.get(styleId)
+    fun peekDigitSet(styleId: Int): DigitAssetSet? = synchronized(digitSetCache) {
+        digitSetCache.get(styleId)
+    }
 
     fun peekFontFamily(fontName: String): FontFamily? = synchronized(fontCache) {
-        fontCache[fontName]
+        fontCache.get(fontName)?.font
     }
 
     fun peekDrawableBitmap(drawableName: String, maxSidePx: Int = 360): ImageBitmap? =
-        bitmapCache.get("$drawableName@$maxSidePx")?.asImageBitmap()
+        synchronized(bitmapCache) { bitmapCache.get("$drawableName@$maxSidePx")?.bitmap }
 
     private fun getSysUiContext(context: Context): Context? {
         cachedSysUiContext?.let { return it }
@@ -252,7 +260,9 @@ private object SystemUiAssetCache {
 
     fun loadDrawableBitmap(context: Context, drawableName: String, maxSidePx: Int = 360): ImageBitmap? {
         val key = "$drawableName@$maxSidePx"
-        bitmapCache.get(key)?.let { return it.asImageBitmap() }
+        synchronized(bitmapCache) {
+            bitmapCache.get(key)?.let { return it.bitmap }
+        }
         val sysUi = getSysUiContext(context) ?: return null
         val res = sysUi.resources
         val id = res.getIdentifier(drawableName, "drawable", SYSTEMUI_PKG)
@@ -266,15 +276,16 @@ private object SystemUiAssetCache {
         } else {
             null
         }
-        if (result != null) {
-            bitmapCache.put(key, result)
+        val imageBitmap = result?.asImageBitmap()
+        synchronized(bitmapCache) {
+            bitmapCache.put(key, CachedBitmap(imageBitmap))
         }
-        return result?.asImageBitmap()
+        return imageBitmap
     }
 
     fun loadFontFamily(context: Context, fontName: String): FontFamily? {
         synchronized(fontCache) {
-            if (fontCache.containsKey(fontName)) return fontCache[fontName]
+            fontCache.get(fontName)?.let { return it.font }
         }
         val sysUi = getSysUiContext(context) ?: return null
         val res = sysUi.resources
@@ -292,13 +303,15 @@ private object SystemUiAssetCache {
             null
         }
         synchronized(fontCache) {
-            fontCache[fontName] = result
+            fontCache.put(fontName, CachedFont(result))
         }
         return result
     }
 
     fun loadDigitSet(context: Context, styleId: Int): DigitAssetSet? {
-        digitSetCache.get(styleId)?.let { return it }
+        synchronized(digitSetCache) {
+            digitSetCache.get(styleId)?.let { return it }
+        }
         val names: List<String>
         var colonName: String? = null
         var defaultRatio = 0.65f
@@ -371,7 +384,9 @@ private object SystemUiAssetCache {
             colon = colon,
             aspectRatio = computedRatio,
         )
-        digitSetCache.put(styleId, assetSet)
+        synchronized(digitSetCache) {
+            digitSetCache.put(styleId, assetSet)
+        }
         return assetSet
     }
 

@@ -20,12 +20,14 @@ import android.content.Context
 import android.os.Environment
 import android.provider.Settings
 import java.io.File
+import java.util.Locale
 import org.json.JSONObject
 
 object SystemSettingsManager {
     // A single provider write commits the complete appearance; SystemUI never sees
     // a partially written style, and settings remain isolated between users.
     private const val CONFIG = "avium_custom_lockscreen_config"
+    private const val CUSTOM_ZIP_STYLE_ID = 19
     private val APPEARANCE_KEYS =
         arrayOf(
             "color",
@@ -92,7 +94,7 @@ object SystemSettingsManager {
     fun applySettings(context: Context, styleId: Int) {
         // Selecting a style must not discard colors just saved in its editor.
         val appearance = getAppearance(context, styleId)
-        fun hex(color: Int) = String.format("%08X", color)
+        fun hex(color: Int) = String.format(Locale.US, "%08X", color)
         applyCustomColors(
             context,
             styleId,
@@ -146,6 +148,10 @@ object SystemSettingsManager {
             }
         styles.put(styleId.toString(), appearance)
         appearance.keys().forEach { config.put(it, appearance.get(it)) }
+        if (styleId != CUSTOM_ZIP_STYLE_ID) {
+            config.remove("theme_zip_path")
+            config.remove("theme_name")
+        }
         config.put("styles", styles)
         config.put("type", styleId)
         config.put("enabled", true)
