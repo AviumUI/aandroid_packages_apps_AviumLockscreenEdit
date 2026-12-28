@@ -26,6 +26,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.system.Os
 import android.system.OsConstants
+import android.util.LruCache
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -216,23 +217,35 @@ private data class DigitAssetSet(
  */
 private object SystemUiAssetCache {
     private const val SYSTEMUI_PKG = "com.android.systemui"
-    private val bitmapCache = HashMap<String, ImageBitmap?>()
-    private val digitSetCache = HashMap<Int, DigitAssetSet?>()
-    private val fontCache = HashMap<String, FontFamily?>()
+    private const val MAX_BITMAP_CACHE_BYTES = 16 * 1024 * 1024
+    private const val MAX_DIGIT_SETS = 4
+    private const val MAX_FONTS = 16
+
+    private class CachedBitmap(val bitmap: ImageBitmap?)
+    private class CachedFont(val font: FontFamily?)
+
+    private val bitmapCache = object : LruCache<String, CachedBitmap>(MAX_BITMAP_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: CachedBitmap): Int {
+            val bmp = value.bitmap ?: return 64
+            return (bmp.width * bmp.height * 4).coerceAtLeast(1)
+        }
+    }
+    private val digitSetCache = LruCache<Int, DigitAssetSet>(MAX_DIGIT_SETS)
+    private val fontCache = LruCache<String, CachedFont>(MAX_FONTS)
 
     @Volatile
     private var cachedSysUiContext: Context? = null
 
     fun peekDigitSet(styleId: Int): DigitAssetSet? = synchronized(digitSetCache) {
-        digitSetCache[styleId]
+        digitSetCache.get(styleId)
     }
 
     fun peekFontFamily(fontName: String): FontFamily? = synchronized(fontCache) {
-        fontCache[fontName]
+        fontCache.get(fontName)?.font
     }
 
     fun peekDrawableBitmap(drawableName: String, maxSidePx: Int = 360): ImageBitmap? =
-        synchronized(bitmapCache) { bitmapCache["$drawableName@$maxSidePx"] }
+        synchronized(bitmapCache) { bitmapCache.get("$drawableName@$maxSidePx")?.bitmap }
 
     private fun getSysUiContext(context: Context): Context? {
         cachedSysUiContext?.let { return it }
@@ -248,7 +261,7 @@ private object SystemUiAssetCache {
     fun loadDrawableBitmap(context: Context, drawableName: String, maxSidePx: Int = 360): ImageBitmap? {
         val key = "$drawableName@$maxSidePx"
         synchronized(bitmapCache) {
-            if (bitmapCache.containsKey(key)) return bitmapCache[key]
+            bitmapCache.get(key)?.let { return it.bitmap }
         }
         val sysUi = getSysUiContext(context) ?: return null
         val res = sysUi.resources
@@ -264,14 +277,14 @@ private object SystemUiAssetCache {
             null
         }
         synchronized(bitmapCache) {
-            bitmapCache[key] = result
+            bitmapCache.put(key, CachedBitmap(result))
         }
         return result
     }
 
     fun loadFontFamily(context: Context, fontName: String): FontFamily? {
         synchronized(fontCache) {
-            if (fontCache.containsKey(fontName)) return fontCache[fontName]
+            fontCache.get(fontName)?.let { return it.font }
         }
         val sysUi = getSysUiContext(context) ?: return null
         val res = sysUi.resources
@@ -289,14 +302,14 @@ private object SystemUiAssetCache {
             null
         }
         synchronized(fontCache) {
-            fontCache[fontName] = result
+            fontCache.put(fontName, CachedFont(result))
         }
         return result
     }
 
     fun loadDigitSet(context: Context, styleId: Int): DigitAssetSet? {
         synchronized(digitSetCache) {
-            if (digitSetCache.containsKey(styleId)) return digitSetCache[styleId]
+            digitSetCache.get(styleId)?.let { return it }
         }
         val names: List<String>
         var colonName: String? = null
@@ -371,7 +384,7 @@ private object SystemUiAssetCache {
             aspectRatio = computedRatio,
         )
         synchronized(digitSetCache) {
-            digitSetCache[styleId] = assetSet
+            digitSetCache.put(styleId, assetSet)
         }
         return assetSet
     }
