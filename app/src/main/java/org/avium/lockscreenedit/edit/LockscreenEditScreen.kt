@@ -77,6 +77,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +114,11 @@ import org.avium.lockscreenedit.R
 import org.avium.lockscreenedit.utils.SystemSettingsManager
 import org.avium.lockscreenedit.viewmodel.LockscreenViewModel
 
+private val LockscreenColorSaver: Saver<Color, Int> = Saver(
+    save = { it.toArgb() },
+    restore = { Color(it) },
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LockscreenEditScreen(
@@ -123,16 +130,24 @@ fun LockscreenEditScreen(
     val context = LocalContext.current
 
     val appearance = remember(styleId) { SystemSettingsManager.getAppearance(context, styleId) }
-    var hourColor by remember(styleId) { mutableStateOf(Color(appearance.hour)) }
-    var minuteColor by remember(styleId) { mutableStateOf(Color(appearance.minute)) }
-    var dayColor by remember(styleId) { mutableStateOf(Color(appearance.day)) }
-    var dotColor by remember(styleId) { mutableStateOf(Color(appearance.dot)) }
+    var hourColor by rememberSaveable(styleId, stateSaver = LockscreenColorSaver) {
+        mutableStateOf(Color(appearance.hour))
+    }
+    var minuteColor by rememberSaveable(styleId, stateSaver = LockscreenColorSaver) {
+        mutableStateOf(Color(appearance.minute))
+    }
+    var dayColor by rememberSaveable(styleId, stateSaver = LockscreenColorSaver) {
+        mutableStateOf(Color(appearance.day))
+    }
+    var dotColor by rememberSaveable(styleId, stateSaver = LockscreenColorSaver) {
+        mutableStateOf(Color(appearance.dot))
+    }
     var showHourColorPicker by remember { mutableStateOf(false) }
     var showMinuteColorPicker by remember { mutableStateOf(false) }
     var showDayColorPicker by remember { mutableStateOf(false) }
     var showDotColorPicker by remember { mutableStateOf(false) }
     var showBlurDialog by remember { mutableStateOf(false) }
-    var isBlurEnabled by remember(styleId) { mutableStateOf(appearance.blur) }
+    var isBlurEnabled by rememberSaveable(styleId) { mutableStateOf(appearance.blur) }
 
     val now = remember { Date() }
     val currentTime = remember(context) {
