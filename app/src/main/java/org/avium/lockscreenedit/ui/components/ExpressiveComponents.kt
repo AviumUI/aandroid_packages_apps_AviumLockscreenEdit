@@ -22,14 +22,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,9 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -53,8 +44,6 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +98,7 @@ fun ExpressiveTonalIconButton(
     modifier: Modifier = Modifier,
     colors: IconButtonColors = IconButtonDefaults.filledTonalIconButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ),
 ) {
     val view = LocalView.current
@@ -123,7 +112,7 @@ fun ExpressiveTonalIconButton(
             pressedShape = IconButtonDefaults.smallPressedShape,
         ),
         colors = colors,
-        modifier = modifier,
+        modifier = modifier.size(40.dp),
     ) {
         Icon(
             imageVector = icon,
@@ -131,49 +120,6 @@ fun ExpressiveTonalIconButton(
             modifier = Modifier.size(20.dp),
         )
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun ExpressiveSwitch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val view = LocalView.current
-    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-
-    Switch(
-        checked = checked,
-        onCheckedChange = if (onCheckedChange != null) {
-            { next ->
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onCheckedChange(next)
-            }
-        } else {
-            null
-        },
-        enabled = enabled,
-        modifier = modifier,
-        thumbContent = {
-            AnimatedContent(
-                targetState = checked,
-                transitionSpec = {
-                    (fadeIn(fastEffects) + scaleIn(initialScale = 0.6f, animationSpec = fastSpatial)) togetherWith
-                        (fadeOut(fastEffects) + scaleOut(targetScale = 0.6f, animationSpec = fastSpatial))
-                },
-                label = "expressiveSwitchThumb",
-            ) { isChecked ->
-                Icon(
-                    imageVector = if (isChecked) Icons.Rounded.Check else Icons.Rounded.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            }
-        },
-    )
 }
 
 /**
@@ -306,7 +252,7 @@ fun ColorSwatchCircle(
 }
 
 private object PreviewImageLruCache {
-    // Cache up to 8 downsampled preview bitmaps (~6–8 MB total instead of ~100 MB raw RGBA)
+    // Cache up to 8 downsampled preview bitmaps (~6-8 MB total instead of ~100 MB raw RGBA)
     private val cache = LruCache<String, ImageBitmap>(8)
 
     fun get(key: String): ImageBitmap? = synchronized(cache) { cache.get(key) }

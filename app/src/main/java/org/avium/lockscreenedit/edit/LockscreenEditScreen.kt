@@ -18,20 +18,23 @@ package org.avium.lockscreenedit.edit
 
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +44,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,11 +51,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -64,24 +67,39 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TonalToggleButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,7 +119,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -112,10 +129,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -136,13 +151,12 @@ import kotlinx.coroutines.delay
 import org.avium.lockscreenedit.R
 import org.avium.lockscreenedit.config.StyleConfig
 import org.avium.lockscreenedit.ui.components.ColorSwatchCircle
-import org.avium.lockscreenedit.ui.components.ExpressiveSwitch
 import org.avium.lockscreenedit.ui.components.ExpressiveTonalIconButton
 import org.avium.lockscreenedit.ui.components.SystemBarsAppearanceEffect
 import org.avium.lockscreenedit.utils.SystemSettingsManager
 import org.avium.lockscreenedit.viewmodel.LockscreenViewModel
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LockscreenEditScreen(
     navController: NavController,
@@ -195,73 +209,73 @@ fun LockscreenEditScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { _ ->
+        contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            CenterAlignedTopAppBar(
+                expandedHeight = if (isLandscape) 56.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                navigationIcon = {
+                    ExpressiveTonalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(id = R.string.cancel),
+                        onClick = { navController.popBackStack() },
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                },
+                title = {
+                    if (style != null) {
+                        Text(
+                            text = stringResource(id = style.nameResId),
+                            style = MaterialTheme.typography.titleLargeEmphasized,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                actions = {
+                    Button(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            val applied = viewModel.onApplyWithColors(
+                                context = context,
+                                styleId = activeStyleId,
+                                hourColor = hourColor,
+                                minuteColor = minuteColor,
+                                dayColor = dayColor,
+                                dotColor = dotColor,
+                                isBlurEnabled = effectiveBlur,
+                            )
+                            if (applied) onApplied()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(id = R.string.apply),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                        )
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .displayCutoutPadding(),
+                .padding(paddingValues),
         ) {
-            // Clean MD3E Top Bar on surfaceContainer (uncluttered by wallpaper)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = if (isLandscape) 6.dp else 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ExpressiveTonalIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(id = R.string.cancel),
-                    onClick = { navController.popBackStack() },
-                )
-
-                if (style != null) {
-                    Text(
-                        text = stringResource(id = style.nameResId),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        val applied = viewModel.onApplyWithColors(
-                            context = context,
-                            styleId = activeStyleId,
-                            hourColor = hourColor,
-                            minuteColor = minuteColor,
-                            dayColor = dayColor,
-                            dotColor = dotColor,
-                            isBlurEnabled = effectiveBlur,
-                        )
-                        if (applied) onApplied()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(id = R.string.apply),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-
             if (isLandscape) {
                 Row(
                     modifier = Modifier
@@ -331,7 +345,7 @@ fun LockscreenEditScreen(
                     }
                 }
             } else {
-                // Portrait: Framed non-fullscreen 9:19.5 phone lockscreen preview + bottom MD3E card
+                // Portrait: Framed non-fullscreen phone lockscreen preview + bottom MD3E card
                 LockscreenPhonePreviewFrame(
                     styleId = activeStyleId,
                     userWallpaper = userWallpaper,
@@ -499,7 +513,7 @@ private fun LockscreenPhonePreviewFrame(
                             Modifier.blur(18.dp)
                         } else {
                             Modifier
-                        }
+                        },
                     )
                 if (userWallpaper != null) {
                     Image(
@@ -547,9 +561,8 @@ private data class ColorChannelItem(
 
 /**
  * Single unified MD3E Expressive Studio Card anchored cleanly at the bottom of the customizer.
- * Uses consistent Material You tonal layering (`surfaceContainerLow` shell -> `surfaceContainerHigh`
- * connected tiles with 20dp outer / 6dp inner corners -> `primaryContainer` / `primary` active pills)
- * so every row aligns with uniform heights, shapes, and contrast in both Light and Dark themes.
+ * Built with official MD3E ElevatedCard, TonalToggleButton + ButtonGroupDefaults connected shapes,
+ * ListItem, and Switch.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -580,24 +593,28 @@ private fun UnifiedEditorStudioCard(
         }
     }
 
-    Surface(
+    val variantToggleColors = ToggleButtonDefaults.tonalToggleButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceBright,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    )
+
+    ElevatedCard(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        tonalElevation = 4.dp,
-        shadowElevation = 12.dp,
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
         modifier = modifier,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Row 1: Style Variant & Blur Controls (unified 44dp height and matched corner geometry)
+            // Row 1: Connected MD3E Variant TonalToggleButton Group & Blur Control
             when {
                 variantIds.size == 2 -> {
                     Row(
@@ -605,14 +622,45 @@ private fun UnifiedEditorStudioCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SegmentedVariantBar(
-                            variantIds = variantIds,
-                            selectedStyleId = selectedStyleId,
-                            onSelectVariant = onSelectVariant,
+                        Row(
                             modifier = Modifier.weight(if (supportsBlur) 1.45f else 1f),
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(
+                                ButtonGroupDefaults.ConnectedSpaceBetween,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            variantIds.forEachIndexed { index, variantId ->
+                                val labelRes = LockscreenStyleMeta.variantLabelRes(variantId)
+                                    ?: StyleConfig.getStyleById(variantId)?.nameResId
+                                    ?: return@forEachIndexed
+                                val isSelected = variantId == selectedStyleId
+                                val shapes = if (index == 0) {
+                                    ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                } else {
+                                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                }
+                                TonalToggleButton(
+                                    checked = isSelected,
+                                    onCheckedChange = { if (!isSelected) onSelectVariant(variantId) },
+                                    shapes = shapes,
+                                    colors = variantToggleColors,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
                         if (supportsBlur) {
-                            UnifiedBlurPill(
+                            BlurToggleButton(
                                 checked = isBlurEnabled,
                                 onCheckedChange = onToggleBlur,
                                 modifier = Modifier.weight(0.95f),
@@ -629,21 +677,40 @@ private fun UnifiedEditorStudioCard(
                     ) {
                         LazyRow(
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                ButtonGroupDefaults.ConnectedSpaceBetween,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            items(variantIds, key = { it }) { variantId ->
-                                val variantStyle = StyleConfig.getStyleById(variantId) ?: return@items
+                            itemsIndexed(variantIds, key = { _, id -> id }) { index, variantId ->
+                                val variantStyle =
+                                    StyleConfig.getStyleById(variantId) ?: return@itemsIndexed
                                 val isSelected = variantId == selectedStyleId
-                                VariantChipItem(
-                                    label = stringResource(id = variantStyle.nameResId),
-                                    selected = isSelected,
-                                    onClick = { if (!isSelected) onSelectVariant(variantId) },
-                                )
+                                val shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    variantIds.lastIndex ->
+                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                                TonalToggleButton(
+                                    checked = isSelected,
+                                    onCheckedChange = { if (!isSelected) onSelectVariant(variantId) },
+                                    shapes = shapes,
+                                    colors = variantToggleColors,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(44.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = variantStyle.nameResId),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
+
                         if (supportsBlur) {
-                            UnifiedBlurPill(
+                            BlurToggleButton(
                                 checked = isBlurEnabled,
                                 onCheckedChange = onToggleBlur,
                             )
@@ -652,13 +719,14 @@ private fun UnifiedEditorStudioCard(
                 }
 
                 supportsBlur -> {
-                    // Dedicated full-width MD3E Switch row for styles with Blur but no variant family
-                    Surface(
+                    // Official MD3E grouped Card + ListItem + Switch for standalone Blur toggle
+                    Card(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceBright,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .toggleable(
                                 value = isBlurEnabled,
@@ -666,17 +734,14 @@ private fun UnifiedEditorStudioCard(
                                 onValueChange = onToggleBlur,
                             ),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(id = R.string.blur_clock),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                            },
+                            leadingContent = {
                                 Icon(
                                     imageVector = Icons.Rounded.BlurOn,
                                     contentDescription = null,
@@ -685,124 +750,119 @@ private fun UnifiedEditorStudioCard(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(20.dp),
                                 )
-                                Text(
-                                    text = stringResource(id = R.string.blur_clock),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            },
+                            trailingContent = {
+                                val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                                val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                                Switch(
+                                    checked = isBlurEnabled,
+                                    onCheckedChange = null,
+                                    thumbContent = {
+                                        AnimatedContent(
+                                            targetState = isBlurEnabled,
+                                            transitionSpec = {
+                                                (fadeIn(fastEffects) + scaleIn(initialScale = 0.6f, animationSpec = fastSpatial)) togetherWith
+                                                    (fadeOut(fastEffects) + scaleOut(targetScale = 0.6f, animationSpec = fastSpatial))
+                                            },
+                                            label = "blurSwitchThumb",
+                                        ) { checked ->
+                                            Icon(
+                                                imageVector = if (checked) {
+                                                    Icons.Rounded.Check
+                                                } else {
+                                                    Icons.Rounded.Close
+                                                },
+                                                contentDescription = null,
+                                                tint = if (checked) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    LocalContentColor.current
+                                                },
+                                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                                            )
+                                        }
+                                    },
                                 )
-                            }
-                            ExpressiveSwitch(
-                                checked = isBlurEnabled,
-                                onCheckedChange = null,
-                            )
-                        }
+                            },
+                            colors = ListItemDefaults.colors(
+                                containerColor = Color.Transparent,
+                                headlineColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        )
                     }
                 }
             }
 
-            // Row 2: Connected MD3E Color Swatch Group (outer 20dp, inner 6dp, 3dp gaps)
+            // Row 2: Connected MD3E Color Swatch TonalToggleButton Group
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(
+                    ButtonGroupDefaults.ConnectedSpaceBetween,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 channels.forEachIndexed { index, item ->
-                    val shape = when {
-                        channels.size == 1 -> RoundedCornerShape(20.dp)
-                        index == 0 -> RoundedCornerShape(
-                            topStart = 20.dp,
-                            bottomStart = 20.dp,
-                            topEnd = 6.dp,
-                            bottomEnd = 6.dp,
-                        )
-                        index == channels.lastIndex -> RoundedCornerShape(
-                            topStart = 6.dp,
-                            bottomStart = 6.dp,
-                            topEnd = 20.dp,
-                            bottomEnd = 20.dp,
-                        )
-                        else -> RoundedCornerShape(6.dp)
+                    val isSelected = activeTarget == item.target
+                    val shapes = when {
+                        channels.size == 1 -> ToggleButtonDefaults.shapes()
+                        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        index == channels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     }
-                    ConnectedColorTile(
-                        label = stringResource(id = item.labelRes),
-                        color = item.color,
-                        selected = activeTarget == item.target,
-                        overriddenByBlur = item.overriddenByBlur,
-                        shape = shape,
-                        onClick = { onSelectTarget(item.target) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SegmentedVariantBar(
-    variantIds: List<Int>,
-    selectedStyleId: Int,
-    onSelectVariant: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.height(44.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            variantIds.forEach { variantId ->
-                val labelRes = LockscreenStyleMeta.variantLabelRes(variantId)
-                    ?: StyleConfig.getStyleById(variantId)?.nameResId
-                    ?: return@forEach
-                val isSelected = variantId == selectedStyleId
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        Color.Transparent
-                    },
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "segmentBg",
-                )
-                val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "segmentContent",
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(17.dp),
-                    color = bgColor,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(17.dp))
-                        .clickable { if (!isSelected) onSelectVariant(variantId) },
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
+                    TonalToggleButton(
+                        checked = isSelected,
+                        onCheckedChange = { onSelectTarget(item.target) },
+                        shapes = shapes,
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceBright,
+                            contentColor = if (item.overriddenByBlur) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                        border = if (isSelected) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            null
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
                     ) {
+                        if (item.overriddenByBlur) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .border(
+                                        BorderStroke(
+                                            1.5.dp,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                        ),
+                                        CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BlurOn,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        } else {
+                            ColorSwatchCircle(color = item.color, size = 22.dp)
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(id = labelRes),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            ),
-                            color = contentColor,
+                            text = stringResource(id = item.labelRes),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -815,270 +875,46 @@ private fun SegmentedVariantBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VariantChipItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "variantChipBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "variantChipContent",
-    )
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = bgColor,
-        modifier = Modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                ),
-                color = contentColor,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun UnifiedBlurPill(
+private fun BlurToggleButton(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "blurPillScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "blurPillBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "blurPillContent",
-    )
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = containerColor,
-        modifier = modifier
-            .height(44.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(20.dp))
-            .toggleable(
-                value = checked,
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
-            ),
+    TonalToggleButton(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        shapes = ToggleButtonDefaults.shapes(),
+        colors = ToggleButtonDefaults.tonalToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceBright,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.height(44.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.BlurOn,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(id = R.string.blur_clock),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
-                ),
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ConnectedColorTile(
-    label: String,
-    color: Color,
-    selected: Boolean,
-    overriddenByBlur: Boolean,
-    shape: RoundedCornerShape,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "connectedTileScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "connectedTileBg",
-    )
-    val labelColor by animateColorAsState(
-        targetValue = when {
-            selected -> MaterialTheme.colorScheme.onPrimaryContainer
-            overriddenByBlur -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "connectedTileLabel",
-    )
-
-    Surface(
-        shape = shape,
-        color = containerColor,
-        border = if (selected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        },
-        modifier = modifier
-            .height(52.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = onClick,
-            ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (overriddenByBlur) {
-                // Clean frosted glass badge instead of muddying the swatch into flat gray
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .border(
-                            BorderStroke(
-                                1.5.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            ),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BlurOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            } else {
-                ColorSwatchCircle(color = color, size = 22.dp)
-            }
-            Spacer(modifier = Modifier.width(7.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            imageVector = Icons.Rounded.BlurOn,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(id = R.string.blur_clock),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
 private fun rememberLocalizedDate(calendar: Calendar): String {
-    val monthResIds = remember {
-        intArrayOf(
-            R.string.month_january,
-            R.string.month_february,
-            R.string.month_march,
-            R.string.month_april,
-            R.string.month_may,
-            R.string.month_june,
-            R.string.month_july,
-            R.string.month_august,
-            R.string.month_september,
-            R.string.month_october,
-            R.string.month_november,
-            R.string.month_december,
-        )
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    return remember(calendar.timeInMillis / 60_000L, locale) {
+        val skeleton = DateFormat.getBestDateTimePattern(locale, "MMMdEEE")
+        DateFormat.format(skeleton, calendar.time).toString()
     }
-    val weekdayResIds = remember {
-        intArrayOf(
-            R.string.sunday,
-            R.string.monday,
-            R.string.tuesday,
-            R.string.wednesday,
-            R.string.thursday,
-            R.string.friday,
-            R.string.saturday,
-        )
-    }
-
-    val monthIndex = calendar.get(Calendar.MONTH).coerceIn(0, 11)
-    val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
-    val weekdayIndex = (calendar.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY).coerceIn(0, 6)
-
-    val monthName = stringResource(id = monthResIds[monthIndex])
-    val weekdayName = stringResource(id = weekdayResIds[weekdayIndex])
-    return stringResource(id = R.string.date_format, monthName, dayOfMonth, weekdayName)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -1142,7 +978,8 @@ private fun ColorPickerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
@@ -1166,19 +1003,19 @@ private fun ColorPickerBottomSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(id = R.string.select_color),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = targetLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
 
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceBright,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Row(
@@ -1210,8 +1047,8 @@ private fun ColorPickerBottomSheet(
             ) {
                 Text(
                     text = stringResource(id = R.string.preset_colors),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1267,10 +1104,12 @@ private fun ColorPickerBottomSheet(
                 },
             )
 
-            // Brightness & Opacity Sliders
-            Surface(
+            // Brightness & Opacity Sliders inside official MD3 Card
+            Card(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceBright,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -1297,7 +1136,7 @@ private fun ColorPickerBottomSheet(
                                 )
                                 Text(
                                     text = stringResource(id = R.string.brightness),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -1342,7 +1181,7 @@ private fun ColorPickerBottomSheet(
                                 )
                                 Text(
                                     text = stringResource(id = R.string.opacity),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -1477,7 +1316,7 @@ private fun ColorPickerBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
+                OutlinedButton(
                     onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
